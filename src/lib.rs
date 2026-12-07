@@ -71,6 +71,7 @@
 //! perform a syscall, which has the potential of failing. Operations on `Buf`
 //! and `BufMut` are infallible.
 
+#[cfg(feature = "alloc")]
 extern crate alloc;
 
 #[cfg(feature = "std")]
@@ -79,19 +80,25 @@ extern crate std;
 pub mod buf;
 pub use crate::buf::{Buf, BufMut};
 
+#[cfg(feature = "alloc")]
 mod bytes;
+#[cfg(feature = "alloc")]
 mod bytes_mut;
+#[cfg(feature = "alloc")]
 mod fmt;
 mod loom;
+#[cfg(feature = "alloc")]
 pub use crate::bytes::Bytes;
+#[cfg(feature = "alloc")]
 pub use crate::bytes_mut::BytesMut;
 
 // Optional Serde support
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "serde", feature = "alloc"))]
 mod serde;
 
 #[inline(never)]
 #[cold]
+#[cfg(feature = "alloc")]
 fn abort() -> ! {
     #[cfg(feature = "std")]
     {
@@ -135,6 +142,7 @@ fn min_u64_usize(a: u64, b: usize) -> usize {
 /// function is currently unstable.
 #[inline(always)]
 #[track_caller]
+#[cfg(feature = "alloc")]
 fn range(range: impl core::ops::RangeBounds<usize>, len: usize) -> (usize, usize) {
     use core::ops::Bound;
 

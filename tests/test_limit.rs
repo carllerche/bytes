@@ -70,6 +70,7 @@ fn limit_advance_mut() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn limit_into_inner() {
     let buf_arr = *b"hello world";
     let buf: &mut [u8] = &mut buf_arr.clone();

@@ -1,6 +1,7 @@
 #![warn(rust_2018_idioms)]
 
 use bytes::buf::Buf;
+#[cfg(feature = "alloc")]
 use bytes::Bytes;
 
 #[test]
@@ -13,6 +14,7 @@ fn long_take() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn take_copy_to_bytes() {
     let mut abcd = Bytes::copy_from_slice(b"abcd");
     let abcd_ptr = abcd.as_ptr();
@@ -26,6 +28,7 @@ fn take_copy_to_bytes() {
 
 #[test]
 #[should_panic]
+#[cfg(feature = "alloc")]
 fn take_copy_to_bytes_panics() {
     let abcd = Bytes::copy_from_slice(b"abcd");
     abcd.take(2).copy_to_bytes(3);

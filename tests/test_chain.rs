@@ -1,10 +1,14 @@
 #![warn(rust_2018_idioms)]
 
-use bytes::{Buf, BufMut, Bytes};
+use bytes::BufMut;
+#[cfg(feature = "alloc")]
+use bytes::{Buf, Bytes};
+
 #[cfg(feature = "std")]
 use std::io::IoSlice;
 
 #[test]
+#[cfg(feature = "alloc")]
 fn collect_two_bufs() {
     let a = Bytes::from(&b"hello"[..]);
     let b = Bytes::from(&b"world"[..]);
@@ -34,6 +38,7 @@ fn writing_chained() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn iterating_two_bufs() {
     let a = Bytes::from(&b"hello"[..]);
     let b = Bytes::from(&b"world"[..]);
@@ -263,6 +268,7 @@ fn vectored_read_take() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn chain_growing_buffer() {
     let mut buff = [b' '; 10];
     let mut vec = b"wassup".to_vec();
@@ -276,6 +282,7 @@ fn chain_growing_buffer() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn chain_overflow_remaining_mut() {
     let mut chained = Vec::<u8>::new().chain_mut(Vec::new()).chain_mut(Vec::new());
 
@@ -285,6 +292,7 @@ fn chain_overflow_remaining_mut() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn chain_get_bytes() {
     let mut ab = Bytes::copy_from_slice(b"ab");
     let mut cd = Bytes::copy_from_slice(b"cd");
