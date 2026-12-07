@@ -1,11 +1,15 @@
 #![warn(rust_2018_idioms)]
 
 use bytes::buf::UninitSlice;
-use bytes::{BufMut, BytesMut};
+use bytes::BufMut;
+#[cfg(feature = "alloc")]
+use bytes::BufMut;
+#[cfg(feature = "alloc")]
 use core::fmt::Write;
 use core::mem::MaybeUninit;
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_vec_as_mut_buf() {
     let mut buf = Vec::with_capacity(64);
 
@@ -28,6 +32,7 @@ fn test_vec_as_mut_buf() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_vec_put_bytes() {
     let mut buf = Vec::new();
     buf.push(17);
@@ -36,6 +41,7 @@ fn test_vec_put_bytes() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_u8() {
     let mut buf = Vec::with_capacity(8);
     buf.put_u8(33);
@@ -43,6 +49,7 @@ fn test_put_u8() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_i8_negative() {
     let mut vec = Vec::new();
     vec.put_i8(-1);
@@ -56,6 +63,7 @@ fn test_put_i8_negative() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_u8_grow_from_empty() {
     let expected: Vec<u8> = (0..=255).collect();
 
@@ -71,6 +79,7 @@ fn test_put_u8_grow_from_empty() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_bytes_mut_put_u8_after_split() {
     // The front half has no spare capacity after `split_to`, so writing to it
     // must reallocate rather than clobber the back half.
@@ -96,6 +105,7 @@ fn test_bytes_mut_put_u8_after_split() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_u16() {
     let mut buf = Vec::with_capacity(8);
     buf.put_u16(8532);
@@ -107,6 +117,7 @@ fn test_put_u16() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_int() {
     let mut buf = Vec::with_capacity(8);
     buf.put_int(0x1020304050607080, 3);
@@ -114,6 +125,7 @@ fn test_put_int() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 #[should_panic]
 fn test_put_int_nbytes_overflow() {
     let mut buf = Vec::with_capacity(8);
@@ -121,6 +133,7 @@ fn test_put_int_nbytes_overflow() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_put_int_le() {
     let mut buf = Vec::with_capacity(8);
     buf.put_int_le(0x1020304050607080, 3);
@@ -129,6 +142,7 @@ fn test_put_int_le() {
 
 #[test]
 #[should_panic]
+#[cfg(feature = "alloc")]
 fn test_put_int_le_nbytes_overflow() {
     let mut buf = Vec::with_capacity(8);
     buf.put_int_le(0x1020304050607080, 9);
@@ -136,6 +150,7 @@ fn test_put_int_le_nbytes_overflow() {
 
 #[test]
 #[should_panic(expected = "advance out of bounds: the len is 8 but advancing by 12")]
+#[cfg(feature = "alloc")]
 fn test_vec_advance_mut() {
     // Verify fix for #354
     let mut buf = Vec::with_capacity(8);
@@ -145,6 +160,7 @@ fn test_vec_advance_mut() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn test_clone() {
     let mut buf = BytesMut::with_capacity(100);
     buf.write_str("this is a test").unwrap();
@@ -329,6 +345,7 @@ fn copy_from_slice_panics_if_different_length_2() {
 
 /// Test if with zero capacity BytesMut does not infinitely recurse in put from Buf
 #[test]
+#[cfg(feature = "alloc")]
 fn test_bytes_mut_reuse() {
     let mut buf = BytesMut::new();
     buf.put(&[] as &[u8]);

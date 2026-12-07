@@ -21,7 +21,8 @@ include = ["CHANGELOG.md", "LICENSE", "README.md", "SECURITY.md", "Cargo.toml", 
 
 [features]
 default = ["std"]
-std = []
+std = ["alloc"]
+alloc = []
 
 [dependencies]
 serde = { version = "1.0.70", optional = true, default-features = false, features = ["alloc"] }

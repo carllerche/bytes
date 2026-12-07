@@ -1,4 +1,4 @@
-#[cfg(not(all(test, loom)))]
+#[cfg(all(not(all(test, loom)), feature = "alloc"))]
 pub(crate) mod sync {
     pub(crate) mod atomic {
         #[cfg(not(feature = "extra-platforms"))]

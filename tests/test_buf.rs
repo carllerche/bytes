@@ -1,8 +1,11 @@
 #![warn(rust_2018_idioms)]
 
-use ::bytes::{Buf, Bytes, BytesMut};
+use ::bytes::Buf;
+#[cfg(feature = "alloc")]
+use ::bytes::{BufMut, Bytes};
+#[cfg(feature = "alloc")]
+use alloc::collections::VecDeque;
 use core::{cmp, mem};
-use std::collections::VecDeque;
 #[cfg(feature = "std")]
 use std::io::IoSlice;
 
@@ -170,6 +173,7 @@ macro_rules! buf_tests {
         }
 
         #[test]
+        #[cfg(feature = "alloc")]
         fn copy_to_bytes() {
             let mut buf = $make_input(INPUT);
 
@@ -184,6 +188,7 @@ macro_rules! buf_tests {
         }
 
         #[test]
+        #[cfg(feature = "alloc")]
         fn copy_to_bytes_big() {
             let mut buf = $make_input(INPUT);
 
@@ -198,6 +203,7 @@ macro_rules! buf_tests {
         }
 
         #[test]
+        #[cfg(feature = "alloc")]
         fn copy_to_bytes_to_end() {
             let mut buf = $make_input(INPUT);
 
@@ -211,6 +217,7 @@ macro_rules! buf_tests {
 
         #[test]
         #[should_panic]
+        #[cfg(feature = "alloc")]
         fn copy_to_bytes_overflow() {
             let mut buf = $make_input(INPUT);
 
@@ -316,6 +323,7 @@ mod u8_slice {
     buf_tests!(make_input);
 }
 
+#[cfg(feature = "alloc")]
 mod bytes {
     fn make_input(buf: &'static [u8]) -> impl Buf {
         Bytes::from_static(buf)
@@ -324,6 +332,7 @@ mod bytes {
     buf_tests!(make_input);
 }
 
+#[cfg(feature = "alloc")]
 mod bytes_mut {
     fn make_input(buf: &'static [u8]) -> impl Buf {
         BytesMut::from(buf)
@@ -332,6 +341,7 @@ mod bytes_mut {
     buf_tests!(make_input);
 }
 
+#[cfg(feature = "alloc")]
 mod vec_deque {
     fn make_input(buf: &'static [u8]) -> impl Buf {
         let mut deque = VecDeque::new();
@@ -378,6 +388,7 @@ mod cursor {
     buf_tests!(make_input);
 }
 
+#[cfg(feature = "alloc")]
 mod box_bytes {
     fn make_input(buf: &'static [u8]) -> impl Buf {
         Box::new(Bytes::from_static(buf))
@@ -450,6 +461,7 @@ fn test_deref_buf_forwards() {
 }
 
 #[test]
+#[cfg(feature = "alloc")]
 fn copy_to_bytes_mut() {
     let mut bytes_mut = BytesMut::from(b"foobar".as_slice());
     let ptr = bytes_mut.as_ptr();

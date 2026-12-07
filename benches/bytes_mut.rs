@@ -1,4 +1,5 @@
 #![feature(test)]
+#![cfg(feature = "alloc")]
 #![warn(rust_2018_idioms)]
 
 extern crate test;

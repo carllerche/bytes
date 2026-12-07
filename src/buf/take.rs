@@ -148,6 +148,7 @@ impl<T: Buf> Buf for Take<T> {
         self.limit -= cnt;
     }
 
+    #[cfg(feature = "alloc")]
     fn copy_to_bytes(&mut self, len: usize) -> crate::Bytes {
         assert!(len <= self.remaining(), "`len` greater than remaining");
 

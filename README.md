@@ -24,19 +24,32 @@ bytes = "1"
 Next, add this to your crate:
 
 ```rust
-use bytes::{Bytes, BytesMut, Buf, BufMut};
+use bytes::{Buf, BufMut};
+# #[cfg(feature = "alloc")]
+use bytes::{Bytes, BytesMut};
 ```
 
 ## no_std support
 
-To use `bytes` with no_std environment, disable the (enabled by default) `std` feature.
+To use `bytes` in a `no_std` environment, disable the (enabled by default) `std` feature.
 
 ```toml
 [dependencies]
 bytes = { version = "1", default-features = false }
 ```
 
-To use `bytes` with no_std environment without atomic CAS, such as thumbv6m, you also need to enable
+With default features disabled, `bytes` does not depend on `alloc` and provides only the core buffer traits and
+utilities that do not allocate.
+
+To enable `Bytes` and `BytesMut` (and other allocation-backed APIs) in a `no_std` environment, enable the `alloc`
+feature:
+
+```toml
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["alloc"] }
+```
+
+To use `bytes` in a `no_std` environment without atomic CAS, such as thumbv6m, you also need to enable
 the `extra-platforms` feature. See the [documentation for the `portable-atomic`
 crate](https://docs.rs/portable-atomic) for more information.
 
