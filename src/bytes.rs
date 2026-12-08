@@ -729,6 +729,15 @@ impl AsRef<[u8]> for Bytes {
     }
 }
 
+// SAFETY: `Bytes` dereferences to a stable allocation that is not moved or mutated while the
+// shared reference is alive. Cloning a `Bytes` shares that allocation rather than copying it.
+#[cfg(feature = "stable_deref_trait")]
+unsafe impl stable_deref_trait::StableDeref for Bytes {}
+
+// SAFETY: Clones of a `Bytes` point at the same allocation as the original.
+#[cfg(feature = "stable_deref_trait")]
+unsafe impl stable_deref_trait::CloneStableDeref for Bytes {}
+
 impl hash::Hash for Bytes {
     fn hash<H>(&self, state: &mut H)
     where

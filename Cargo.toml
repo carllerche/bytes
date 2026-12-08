@@ -25,6 +25,9 @@ std = []
 
 [dependencies]
 serde = { version = "1.0.70", optional = true, default-features = false, features = ["alloc"] }
+# Optional: implements StableDeref/CloneStableDeref for Bytes; enable the
+# `stable_deref_trait` feature.
+stable_deref_trait = { version = "1.2", optional = true, default-features = false }
 # Use portable-atomic crate to support platforms without atomic CAS.
 # See "no_std support" section in readme for more information.
 #

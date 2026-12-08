@@ -20,6 +20,22 @@ fn test_bounds() {
     is_send::<BytesMut>();
 }
 
+#[cfg(feature = "stable_deref_trait")]
+#[test]
+fn test_stable_deref() {
+    fn assert_stable<T: stable_deref_trait::StableDeref>() {}
+    fn assert_clone_stable<T: stable_deref_trait::CloneStableDeref>() {}
+
+    assert_stable::<Bytes>();
+    assert_clone_stable::<Bytes>();
+
+    let owned = Bytes::from(vec![1, 2, 3]);
+    assert_eq!(owned.as_ptr(), owned.clone().as_ptr());
+
+    let static_bytes = Bytes::from_static(b"abc");
+    assert_eq!(static_bytes.as_ptr(), static_bytes.clone().as_ptr());
+}
+
 #[test]
 fn test_layout() {
     use std::mem;
