@@ -1578,7 +1578,10 @@ impl Extend<Bytes> for BytesMut {
 
 impl FromIterator<u8> for BytesMut {
     fn from_iter<T: IntoIterator<Item = u8>>(into_iter: T) -> Self {
-        BytesMut::from_vec(Vec::from_iter(into_iter))
+        // `Vec::from_iter` can reuse the allocation of a `Vec<u8>` source. Shrink
+        // through a boxed slice so spare capacity is not exposed through
+        // `BytesMut::capacity` while exact-fit sources keep their allocation.
+        BytesMut::from_vec(Vec::from_iter(into_iter).into_boxed_slice().into_vec())
     }
 }
 
