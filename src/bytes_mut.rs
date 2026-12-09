@@ -1578,13 +1578,10 @@ impl Extend<Bytes> for BytesMut {
 
 impl FromIterator<u8> for BytesMut {
     fn from_iter<T: IntoIterator<Item = u8>>(into_iter: T) -> Self {
-        // Collect through `extend` instead of `Vec::from_iter`. The latter has a
-        // specialization that adopts the allocation of a `Vec<u8>` source, which
-        // would leak the spare capacity of that `Vec` (and expose `BytesMut`'s
-        // internal representation) through `BytesMut::capacity`.
-        let mut buf = BytesMut::new();
-        buf.extend(into_iter);
-        buf
+        // `Vec::from_iter` can reuse the allocation of a `Vec<u8>` source. Shrink
+        // through a boxed slice so spare capacity is not exposed through
+        // `BytesMut::capacity` while exact-fit sources keep their allocation.
+        BytesMut::from_vec(Vec::from_iter(into_iter).into_boxed_slice().into_vec())
     }
 }
 
