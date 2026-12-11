@@ -44,3 +44,6 @@ rustdoc-args = ["--cfg", "docsrs"]
 unexpected_cfgs = { level = "warn", check-cfg = [
   'cfg(loom)',
 ] }
+
+[lints.clippy]
+bool_assert_comparison = "allow"
