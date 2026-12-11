@@ -81,11 +81,25 @@ struct Shared {
     ref_count: AtomicUsize,
 }
 
+impl Shared {
+    fn init_to_raw(b: Box<MaybeUninit<Self>>, v: Self) -> *mut Self {
+        let shared = Box::into_raw(b).cast::<Self>();
+        // SAFETY: The Box has the right layout.
+        unsafe { shared.write(v) };
+        shared
+    }
+}
+
 // Assert that the alignment of `Shared` is divisible by 2.
 // This is a necessary invariant since we depend on allocating `Shared` a
 // shared object to implicitly carry the `KIND_ARC` flag in its pointer.
 // This flag is set when the LSB is 0.
-const _: [(); 0 - mem::align_of::<Shared>() % 2] = []; // Assert that the alignment of `Shared` is divisible by 2.
+const _: () = {
+    assert!(
+        mem::align_of::<Shared>() % 2 == 0,
+        "Shared alignment must be divisible by 2 for pointer tagging"
+    );
+};
 
 // Buffer storage strategy flags.
 const KIND_ARC: usize = 0b0;
@@ -326,6 +340,10 @@ impl BytesMut {
             self.capacity(),
         );
         unsafe {
+            // SAFETY: `shallow_clone` increments the reference count (or
+            // promotes to shared) and returns a bitwise copy of the handle.
+            // The caller immediately adjusts both handles so they represent
+            // disjoint regions.
             let mut other = self.shallow_clone();
             // SAFETY: We've checked that `at` <= `self.capacity()` above.
             other.advance_unchecked(at);
@@ -402,6 +420,10 @@ impl BytesMut {
         );
 
         unsafe {
+            // SAFETY: `shallow_clone` increments the reference count (or
+            // promotes to shared) and returns a bitwise copy of the handle.
+            // The caller immediately adjusts both handles so they represent
+            // disjoint regions.
             let mut other = self.shallow_clone();
             // SAFETY: We've checked that `at` <= `self.len()` and we know that `self.len()` <=
             // `self.capacity()`.
@@ -882,7 +904,8 @@ impl BytesMut {
         }
 
         unsafe {
-            self.advance_mut(cnt);
+            // Reserved above
+            self.set_len(self.len() + cnt);
         }
     }
 
@@ -1106,13 +1129,18 @@ impl BytesMut {
         // updated and since the buffer hasn't been promoted to an
         // `Arc`, those three fields still are the components of the
         // vector.
-        let shared = Box::new(Shared {
-            vec: rebuild_vec(self.ptr.as_ptr(), self.len, self.cap, off),
-            original_capacity_repr,
-            ref_count: AtomicUsize::new(ref_cnt),
-        });
-
-        let shared = Box::into_raw(shared);
+        //
+        // Explicitly allocate before invoking rebuild_vec() so that
+        // the vector is not dropped if Box::new() panics.
+        let shared = Box::new(MaybeUninit::<Shared>::uninit());
+        let shared = Shared::init_to_raw(
+            shared,
+            Shared {
+                vec: rebuild_vec(self.ptr.as_ptr(), self.len, self.cap, off),
+                original_capacity_repr,
+                ref_count: AtomicUsize::new(ref_cnt),
+            },
+        );
 
         // The pointer should be aligned, so this assert should
         // always succeed.
@@ -1189,6 +1217,27 @@ impl BytesMut {
 
             slice::from_raw_parts_mut(ptr.cast(), len)
         }
+    }
+
+    /// Appends bytes from `iter` into the spare capacity, without growing.
+    ///
+    /// Goes through `Vec::extend`, which carries std's `TrustedLen`
+    /// specialization (slice-like iterators become a memcpy).
+    ///
+    /// # SAFETY
+    ///
+    /// The caller must ensure that `self.kind()` is `KIND_VEC`.
+    #[inline(always)]
+    unsafe fn extend_vec<I: Iterator<Item = u8>>(&mut self, iter: I) -> bool {
+        debug_assert_eq!(self.kind(), KIND_VEC);
+
+        let off = self.get_vec_pos();
+        let spare = self.cap - self.len;
+        let mut vec = ManuallyDrop::new(rebuild_vec(self.ptr.as_ptr(), self.len, self.cap, off));
+        vec.extend(iter.take(spare));
+        self.len = vec.len() - off;
+        debug_assert_eq!(vec.capacity(), self.cap + off);
+        self.len == self.cap
     }
 }
 
@@ -1271,6 +1320,7 @@ unsafe impl BufMut for BytesMut {
     // Specialize these methods so they can skip checking `remaining_mut`
     // and `advance_mut`.
 
+    #[inline]
     fn put<T: Buf>(&mut self, mut src: T)
     where
         Self: Sized,
@@ -1278,18 +1328,24 @@ unsafe impl BufMut for BytesMut {
         if !src.has_remaining() {
             // prevent calling `copy_to_bytes`->`put`->`copy_to_bytes` infintely when src is empty
             return;
-        }
-        if self.capacity() == 0 {
-            // When capacity is zero, try reusing allocation of `src`.
-            let src_copy = src.copy_to_bytes(src.remaining());
-            drop(src);
-            match src_copy.try_into_mut() {
-                Ok(bytes_mut) => *self = bytes_mut,
-                Err(bytes) => self.extend_from_slice(&bytes),
+        } else if self.capacity() == 0 {
+            #[cold]
+            fn put_reuse_allocation<U: Buf>(dst: &mut BytesMut, mut src: U) {
+                // When capacity is zero, try reusing allocation of `src`.
+                let src_copy = src.copy_to_bytes(src.remaining());
+                drop(src);
+                match src_copy.try_into_mut() {
+                    Ok(bytes_mut) => *dst = bytes_mut,
+                    Err(bytes) => dst.extend_from_slice(&bytes),
+                }
             }
+
+            put_reuse_allocation(self, src);
         } else {
             // In case the src isn't contiguous, reserve upfront.
-            self.reserve(src.remaining());
+            if src.chunk().len() < src.remaining() {
+                self.reserve(src.remaining());
+            }
 
             while src.has_remaining() {
                 let s = src.chunk();
@@ -1300,10 +1356,30 @@ unsafe impl BufMut for BytesMut {
         }
     }
 
+    #[inline]
     fn put_slice(&mut self, src: &[u8]) {
         self.extend_from_slice(src);
     }
 
+    #[inline]
+    fn put_u8(&mut self, n: u8) {
+        // Same shape as `Vec::push`, avoiding the default's 1-byte `put_slice`.
+        self.reserve(1);
+        let len = self.len();
+        // SAFETY: `reserve(1)` guarantees `len < capacity`, so `ptr + len` is
+        // in bounds; the byte is initialized before `len` is bumped over it.
+        unsafe {
+            self.ptr.as_ptr().add(len).write(n);
+            self.set_len(len + 1);
+        }
+    }
+
+    #[inline]
+    fn put_i8(&mut self, n: i8) {
+        self.put_u8(n as u8);
+    }
+
+    #[inline]
     fn put_bytes(&mut self, val: u8, cnt: usize) {
         self.reserve(cnt);
         unsafe {
@@ -1313,7 +1389,8 @@ unsafe impl BufMut for BytesMut {
 
             ptr::write_bytes(dst.as_mut_ptr(), val, cnt);
 
-            self.advance_mut(cnt);
+            // Reserved above
+            self.set_len(self.len() + cnt);
         }
     }
 }
@@ -1461,13 +1538,19 @@ impl Extend<u8> for BytesMut {
     where
         T: IntoIterator<Item = u8>,
     {
-        let iter = iter.into_iter();
+        let mut iter = iter.into_iter();
 
         let (lower, _) = iter.size_hint();
         self.reserve(lower);
 
-        // TODO: optimize
-        // 1. If self.kind() == KIND_VEC, use Vec::extend
+        // Stop if the iterator ran dry; it may not be fused.
+        if self.kind() == KIND_VEC {
+            let may_have_more = unsafe { self.extend_vec(&mut iter) };
+            if !may_have_more {
+                return;
+            }
+        }
+
         for b in iter {
             self.put_u8(b);
         }
@@ -1880,8 +1963,8 @@ unsafe fn shared_v_clone(data: &AtomicPtr<()>, ptr: *const u8, len: usize) -> By
     Bytes::with_vtable(ptr, len, data, &SHARED_VTABLE)
 }
 
-unsafe fn shared_v_to_vec(data: &AtomicPtr<()>, ptr: *const u8, len: usize) -> Vec<u8> {
-    let shared: *mut Shared = data.load(Ordering::Relaxed).cast();
+unsafe fn shared_v_to_vec(shared: *mut (), ptr: *const u8, len: usize) -> Vec<u8> {
+    let shared: *mut Shared = shared.cast();
 
     if (*shared).is_unique() {
         let shared = &mut *shared;
@@ -1902,8 +1985,8 @@ unsafe fn shared_v_to_vec(data: &AtomicPtr<()>, ptr: *const u8, len: usize) -> V
     }
 }
 
-unsafe fn shared_v_to_mut(data: &AtomicPtr<()>, ptr: *const u8, len: usize) -> BytesMut {
-    let shared: *mut Shared = data.load(Ordering::Relaxed).cast();
+unsafe fn shared_v_to_mut(shared: *mut (), ptr: *const u8, len: usize) -> BytesMut {
+    let shared: *mut Shared = shared.cast();
 
     if (*shared).is_unique() {
         let shared = &mut *shared;
@@ -1937,10 +2020,8 @@ unsafe fn shared_v_is_unique(data: &AtomicPtr<()>) -> bool {
     ref_count == 1
 }
 
-unsafe fn shared_v_drop(data: &mut AtomicPtr<()>, _ptr: *const u8, _len: usize) {
-    data.with_mut(|shared| {
-        release_shared(*shared as *mut Shared);
-    });
+unsafe fn shared_v_drop(shared: *mut (), _ptr: *const u8, _len: usize) {
+    release_shared(shared.cast());
 }
 
 // compile-fails
