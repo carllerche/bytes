@@ -205,22 +205,6 @@ impl UninitSlice {
     pub fn len(&self) -> usize {
         self.0.len()
     }
-
-    /// Returns whether a slice is empty.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use bytes::BufMut;
-    ///
-    /// let mut data = [0u8; 0];
-    /// let mut slice = &mut data[..];
-    /// assert!(BufMut::chunk_mut(&mut slice).is_empty());
-    /// ```
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
 }
 
 impl fmt::Debug for UninitSlice {
