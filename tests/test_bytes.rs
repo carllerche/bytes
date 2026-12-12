@@ -646,7 +646,7 @@ fn extend_mut_after_advance() {
     bytes.extend_from_slice(b"abcdef");
     bytes.advance(2);
 
-    bytes.extend([b'g', b'h']);
+    bytes.extend(*b"gh");
 
     assert_eq!(bytes.len(), 6);
     assert_eq!(&bytes[..], b"cdefgh");

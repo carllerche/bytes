@@ -1333,7 +1333,9 @@ unsafe impl BufMut for BytesMut {
         if !src.has_remaining() {
             // prevent calling `copy_to_bytes`->`put`->`copy_to_bytes` infintely when src is empty
             return;
-        } else if self.capacity() == 0 {
+        }
+
+        if self.capacity() == 0 {
             #[cold]
             fn put_reuse_allocation<U: Buf>(dst: &mut BytesMut, mut src: U) {
                 // When capacity is zero, try reusing allocation of `src`.
